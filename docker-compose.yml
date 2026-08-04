@@ -1,0 +1,49 @@
+# Local integrated stack. Runs after the backend and frontend PRs are merged
+# into main (this file references ./backend and ./frontend build contexts).
+#
+#   docker compose up --build
+#
+# Backend defaults to a persisted SQLite volume for a zero-config demo. A
+# PostgreSQL service is provided under the "postgres" profile for a
+# production-like setup (enable it, point DATABASE_URL at it, and add the
+# psycopg driver — tracked under WBS 1.7.3):
+#
+#   docker compose --profile postgres up --build
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: sqlite:////data/bmwj.db
+      BACKEND_CORS_ORIGINS: http://localhost:5173
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
+    volumes:
+      - backend_data:/data
+    ports:
+      - '8000:8000'
+
+  frontend:
+    build: ./frontend
+    environment:
+      # Baked at build time by Vite; shown here for clarity.
+      VITE_API_BASE_URL: http://localhost:8000/api/v1
+    ports:
+      - '5173:80'
+    depends_on:
+      - backend
+
+  db:
+    image: postgres:16-alpine
+    profiles: ['postgres']
+    environment:
+      POSTGRES_USER: bmwj
+      POSTGRES_PASSWORD: bmwj
+      POSTGRES_DB: bmwj
+    ports:
+      - '5432:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+volumes:
+  backend_data:
+  db_data:
